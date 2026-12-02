@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Qanun &amp; Maqam</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2E2219">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Qanun">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=IBM+Plex+Sans:wght@400;500;600&family=Amiri:wght@400;700&display=swap">
+<style>
+/* Accueil : en-tête avec l'icône, deux cartes vers les outils, aide à l'installation */
+:root{
+  --bg:#F2EEE8; --panel:#FBF9F5; --ink:#2E2219; --muted:#7A6A5C; --line:#DDD3C7; --brass:#A97A1F;
+  --f-display:"Marcellus", Georgia, serif; --f-body:"IBM Plex Sans", system-ui, -apple-system, sans-serif; --f-ar:"Amiri", "Geeza Pro", serif;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){:root{--bg:#1C1612; --panel:#251D17; --ink:#EFE6DA; --muted:#A8978A; --line:#3D3128; --brass:#D9AA4A; color-scheme:dark}}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5}
+.wrap{max-width:760px;margin:0 auto;padding-block:32px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:22px}
+header{display:flex;gap:16px;align-items:center}
+header img{width:64px;height:64px;border-radius:15px}
+h1{font-family:var(--f-display);font-weight:400;font-size:2rem;margin:0;line-height:1.1}
+h1 .ar{font-family:var(--f-ar);color:var(--brass);font-size:1.4rem;display:block}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+a.card{display:flex;flex-direction:column;gap:8px;padding:18px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);text-decoration:none}
+[hidden]{display:none!important}
+a.card:hover,a.card:focus-visible{border-color:var(--brass);outline:none}
+a.card h2{font-family:var(--f-display);font-weight:400;font-size:1.35rem;margin:0}
+a.card p{margin:0;color:var(--muted);font-size:.92rem}
+a.card .go{color:var(--brass);font-weight:600;font-size:.9rem;margin-top:auto}
+.help{border-top:1px solid var(--line);padding-top:16px;display:flex;flex-direction:column;gap:8px;font-size:.9rem;color:var(--muted)}
+.help h3{font-family:var(--f-display);font-weight:400;font-size:1.1rem;margin:0;color:var(--ink)}
+.help ol{margin:0;padding-left:1.2em}
+</style>
+</head><body>
+<div class="wrap">
+  <header><img src="icons/icon-192.png" alt=""><h1>Qanun &amp; Maqam<span class="ar">قانون ومقام</span></h1></header>
+  <div class="cards">
+    <a class="card" href="qanun.html"><h2>Mandals du qanun</h2><p>Les 26 rangs de votre qanun, la position de chaque levier pour 15 maqamat, et la note obtenue en touchant un levier.</p><span class="go">Ouvrir ›</span></a>
+    <a class="card" href="maqam.html"><h2>Détecteur de maqam</h2><p>Jouez au micro : l'app reconnaît les notes, trouve la tonique et propose le maqam. Elle apprend de vos corrections.</p><span class="go">Ouvrir ›</span></a>
+  </div>
+  <section class="help" id="install">
+    <h3>Installer l'app</h3>
+    <ol>
+      <li><b>iPhone</b> : dans Safari, touchez Partager, puis « Sur l'écran d'accueil ».</li>
+      <li><b>Mac</b> : dans Safari, menu Fichier, puis « Ajouter au Dock ». Dans Chrome : l'icône d'installation à droite de la barre d'adresse.</li>
+    </ol>
+    <p>Une fois installée, l'app s'ouvre en plein écran et fonctionne sans connexion.</p>
+  </section>
+</div>
+<script>
+if(matchMedia("(display-mode: standalone)").matches||navigator.standalone)document.getElementById("install").hidden=true;
+if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+</script>
+</body></html>

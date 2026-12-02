@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2E2219">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Qanun">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,-apple-system,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Détecteur de maqam</title>
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Amiri:wght@400;700&display=swap">
+<style>
+/* Layout : boutons d'écoute, note entendue (accordeur), verdict du maqam, gamme observée sur 24 quarts de ton, notes récentes */
+:root{
+  --bg:#F2EEE8; --panel:#FBF9F5; --ink:#2E2219; --muted:#7A6A5C; --line:#DDD3C7;
+  --brass:#A97A1F; --brass-soft:#EBDDB8; --ok:#1F7A6C; --warn:#B0442E; --bar-off:#CFC3B4;
+  --f-display:"Marcellus", Georgia, serif; --f-body:"IBM Plex Sans", system-ui, sans-serif;
+  --f-mono:"IBM Plex Mono", ui-monospace, monospace; --f-ar:"Amiri", "Geeza Pro", serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#1C1612; --panel:#251D17; --ink:#EFE6DA; --muted:#A8978A; --line:#3D3128;
+  --brass:#D9AA4A; --brass-soft:#4A3A20; --ok:#4CC2AE; --warn:#E9785F; --bar-off:#4A3E34; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#1C1612; --panel:#251D17; --ink:#EFE6DA; --muted:#A8978A; --line:#3D3128;
+  --brass:#D9AA4A; --brass-soft:#4A3A20; --ok:#4CC2AE; --warn:#E9785F; --bar-off:#4A3E34; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.5}
+.wrap{max-width:860px;margin:0 auto;padding-block:24px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:20px}
+h1{font-family:var(--f-display);font-weight:400;font-size:2rem;margin:0;text-wrap:balance}
+h2{font-family:var(--f-display);font-weight:400;font-size:1.25rem;margin:0}
+p{margin:0;max-width:65ch}
+.muted{color:var(--muted)}
+.ar{font-family:var(--f-ar)}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{font:inherit;font-size:.9rem;border:1px solid var(--brass);background:transparent;color:var(--ink);border-radius:8px;padding:8px 14px;cursor:pointer}
+.btn.primary{background:var(--brass);color:var(--bg);border-color:var(--brass);font-weight:600}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
+#status{font-size:.88rem;min-height:1.4em}
+#status.err{color:var(--warn)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:16px}
+@media (max-width:640px){.grid{grid-template-columns:minmax(0,1fr)}}
+.note-now{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+#noteName{font-family:var(--f-display);font-size:2.6rem;line-height:1.1}
+#noteAr{font-size:1.4rem;color:var(--brass);min-height:1.5em}
+.meter{position:relative;width:100%;max-width:240px;height:10px;border-radius:5px;background:var(--line)}
+.meter::after{content:"";position:absolute;left:50%;top:-4px;width:2px;height:18px;background:var(--muted)}
+#needle{position:absolute;top:-5px;width:4px;height:20px;border-radius:2px;background:var(--brass);left:50%;transform:translateX(-50%);transition:left .08s}
+#cents{font-family:var(--f-mono);font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums}
+#verdict .name{font-family:var(--f-display);font-size:2rem;line-height:1.15}
+#verdict .name .ar{font-size:1.5rem;color:var(--brass);margin-left:10px}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:.92rem}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0}
+.conf{display:flex;flex-direction:column;gap:6px}
+.crow{display:grid;grid-template-columns:minmax(0,9rem) minmax(0,1fr) 3.2rem;gap:8px;align-items:center;font-size:.86rem}
+.crow .track{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.crow .fill{height:100%;background:var(--brass)}
+.crow .pct{font-family:var(--f-mono);text-align:right;font-variant-numeric:tabular-nums}
+.pill{display:inline-block;font-size:.75rem;border-radius:999px;padding:1px 8px;border:1px solid var(--muted);color:var(--muted)}
+.pill.ok{border-color:var(--ok);color:var(--ok)}
+.pill.warn{border-color:var(--warn);color:var(--warn)}
+.hist-wrap{overflow-x:auto}
+.hist{display:grid;grid-template-columns:repeat(24,minmax(22px,1fr));gap:3px;align-items:end;height:150px;min-width:560px;padding-top:6px}
+.hb{display:flex;flex-direction:column;align-items:center;justify-content:end;height:100%;gap:4px}
+.hb .bar{width:100%;border-radius:3px 3px 0 0;background:var(--bar-off);min-height:2px}
+.hb.in .bar{background:var(--brass)}
+.hb.tonic .bar{background:var(--ok)}
+.hlab{display:grid;grid-template-columns:repeat(24,minmax(22px,1fr));gap:3px;min-width:560px;font-size:.62rem;color:var(--muted);text-align:center;line-height:1.15}
+.hlab span.in{color:var(--ink);font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.8rem;color:var(--muted)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+#recent{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:.8rem;border:1px solid var(--line);border-radius:6px;padding:2px 8px;background:var(--bg)}
+.level-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.lv-label{font-size:.85rem;color:var(--muted);width:8.5rem}
+.lv-track{position:relative;flex:1;min-width:140px;height:14px;border-radius:7px;background:var(--line);overflow:hidden}
+#lvFill{height:100%;width:0;background:var(--bar-off);transition:width .05s}
+#lvFill.heard{background:var(--brass)}
+#lvFill.pitched{background:var(--ok)}
+#sens{accent-color:var(--brass)}
+#lvGate{position:absolute;top:0;bottom:0;width:2px;background:var(--warn);left:20%}
+.sel{font:inherit;font-size:.88rem;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);max-width:100%}
+.pill.learn{border-color:var(--brass);color:var(--brass)}
+details summary{cursor:pointer;color:var(--muted);font-size:.9rem}
+details p{margin-top:8px;font-size:.9rem}
+@media (prefers-reduced-motion:reduce){#needle{transition:none}}
+
+.appnav{position:sticky;top:0;z-index:20;display:flex;gap:6px;align-items:center;padding-block:8px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));background:var(--bg);border-bottom:1px solid var(--line);font-family:var(--f-body)}
+.appnav a{color:var(--ink);text-decoration:none;font-size:.9rem;padding:6px 12px;border-radius:999px;border:1px solid transparent}
+.appnav a.on{background:var(--ink);color:var(--bg)}
+.appnav a:not(.on):hover{border-color:var(--line)}
+.appnav .home{margin-right:auto;font-weight:600}
+</style>
+</head><body>
+<nav class="appnav"><a class="home" href="./">‹ Accueil</a><a href="qanun.html">Mandals</a><a href="maqam.html" class="on">Détecteur</a></nav>
+
+
+<div class="wrap">
+  <header style="display:flex;flex-direction:column;gap:8px">
+    <h1>Détecteur de maqam</h1>
+    <p class="muted">Jouez ou chantez : la page reconnaît les notes, cherche la tonique, puis compare la gamme entendue aux maqamat. Le premier jins (le bas de la gamme) donne la famille, le jins du haut donne la variante.</p>
+  </header>
+
+  <section class="box" aria-label="Écoute">
+    <div class="controls">
+      <button class="btn primary" id="micBtn" type="button">● Écouter au micro</button>
+      <button class="btn" id="stopBtn" type="button" disabled>■ Arrêter</button>
+      <label class="btn" for="fileIn" style="display:inline-flex;align-items:center">Analyser un enregistrement</label>
+      <input id="fileIn" type="file" accept="audio/*,.m4a,.mp3,.wav" hidden>
+      <button class="btn" id="resetBtn" type="button">Recommencer</button>
+      <button class="btn" id="demoBtn" type="button">Exemple</button>
+    </div>
+    <div class="level-row">
+      <span class="lv-label">Niveau du micro</span>
+      <div class="lv-track" aria-hidden="true"><div id="lvFill"></div><div id="lvGate" title="Seuil : en dessous, le son est ignoré"></div></div>
+      <span id="lvState" class="pill">micro éteint</span>
+    </div>
+    <div class="level-row">
+      <label class="lv-label" for="micSel">Micro utilisé</label>
+      <select id="micSel" style="flex:1;min-width:0;font:inherit;font-size:.88rem;padding:5px 8px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink)"><option value="">Choisi automatiquement au démarrage</option></select>
+    </div>
+    <div class="level-row">
+      <label class="lv-label" for="sens">Sensibilité</label>
+      <input id="sens" type="range" min="0" max="100" value="60" style="flex:1;min-width:0">
+      <span id="diag" class="muted" style="font-size:.8rem;font-family:var(--f-mono);font-variant-numeric:tabular-nums">0 son · 0 note</span>
+    </div>
+    <div id="dlRow" class="level-row" hidden>
+      <span class="lv-label">Enregistrement</span>
+      <a id="dlLink" class="btn" href="#">Télécharger ce que la page a entendu</a>
+      <span id="dlSize" class="muted" style="font-size:.8rem"></span>
+    </div>
+    <div id="status" class="muted" aria-live="polite">Exemple chargé : une mélodie de Nahawand sur Sol, générée par la page. Lancez l'écoute pour analyser votre propre jeu.</div>
+  </section>
+
+  <div class="grid">
+    <section class="box note-now" aria-label="Note entendue">
+      <h2 style="align-self:flex-start">Note entendue</h2>
+      <div id="noteName">—</div>
+      <div id="noteAr" class="ar"></div>
+      <div class="meter" aria-hidden="true"><div id="needle"></div></div>
+      <div id="cents">écart : —</div>
+      <div class="muted" style="font-size:.8rem">Accord de référence corrigé : <span id="offset">0</span> cents</div>
+    </section>
+
+    <section class="box" id="verdict" aria-live="polite">
+      <h2>Maqam probable</h2>
+      <div class="name" id="vName">—</div>
+      <dl class="kv">
+        <dt>Tonique</dt><dd id="vTonic">—</dd>
+        <dt>Jins du bas</dt><dd id="vLow">—</dd>
+        <dt>Jins du haut</dt><dd id="vUp">—</dd>
+        <dt>Confiance</dt><dd id="vConf">—</dd>
+      </dl>
+      <div class="conf" id="top"></div>
+    </section>
+  </div>
+
+  <section class="box" aria-label="Apprentissage">
+    <h2>Apprentissage</h2>
+    <p class="muted" style="font-size:.9rem">Après chaque écoute, confirmez ou corrigez le résultat. La page garde le profil des notes de ce morceau, et compare les morceaux suivants à vos exemples en plus des gammes théoriques. Il faut environ 3 exemples par maqam pour que l'effet soit net.</p>
+    <div class="controls">
+      <button class="btn" id="okBtn" type="button">✓ C'est juste, apprendre</button>
+      <span class="muted" style="font-size:.9rem">ou c'était :</span>
+      <select id="fixMaqam" class="sel"></select>
+      <span class="muted" style="font-size:.9rem">sur</span>
+      <select id="fixTonic" class="sel"></select>
+      <button class="btn primary" id="fixBtn" type="button">Corriger et apprendre</button>
+    </div>
+    <div id="learnMsg" class="muted" style="font-size:.88rem;min-height:1.3em" aria-live="polite"></div>
+    <div id="exList" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+    <div class="controls">
+      <button class="btn" id="exportBtn" type="button">Exporter les exemples</button>
+      <label class="btn" for="importIn" style="display:inline-flex;align-items:center">Importer des exemples</label>
+      <input id="importIn" type="file" accept=".json,application/json" hidden>
+      <button class="btn" id="clearBtn" type="button">Tout effacer</button>
+    </div>
+    <div id="exportWrap" hidden style="display:flex;flex-direction:column;gap:6px">
+      <textarea id="exportBox" readonly rows="4" style="width:100%;box-sizing:border-box;font-family:var(--f-mono);font-size:.75rem;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);padding:8px"></textarea>
+      <div class="controls"><a id="exportDl" class="btn" href="#">Télécharger (.json)</a><span class="muted" style="font-size:.8rem">Ou copiez le texte ci-dessus. Gardez ce fichier : il permet de retrouver vos exemples dans un autre navigateur.</span></div>
+    </div>
+  </section>
+
+  <section class="box" aria-label="Gamme observée">
+    <h2>Gamme entendue, en quarts de ton</h2>
+    <div class="hist-wrap"><div class="hist" id="hist"></div><div class="hlab" id="hlab"></div></div>
+    <div class="legend">
+      <span><span class="sw" style="background:var(--ok)"></span>tonique</span>
+      <span><span class="sw" style="background:var(--brass)"></span>degrés du maqam reconnu</span>
+      <span><span class="sw" style="background:var(--bar-off)"></span>notes hors du maqam</span>
+    </div>
+  </section>
+
+  <section class="box" aria-label="Notes récentes">
+    <h2>Dernières notes</h2>
+    <div id="recent"><span class="muted">Aucune note pour l'instant.</span></div>
+  </section>
+
+  <section class="box">
+    <details>
+      <summary>Comment ça marche, et les limites</summary>
+      <p>1. Chaque fragment de son passe par un détecteur de hauteur (algorithme YIN). Les hauteurs stables deviennent des notes, ramenées dans une seule octave et arrondies au quart de ton.</p>
+      <p>2. La page corrige l'accord global : si votre qanun est 15 cents trop bas, toutes les notes sont recalées avant l'analyse.</p>
+      <p>3. Pour chaque tonique possible, elle compare les notes entendues à 16 maqamat. Les notes du maqam font monter le score, les notes étrangères le font baisser. La note finale et la note la plus jouée pèsent en faveur de la tonique.</p>
+      <p>Limites : il faut au moins une dizaine de notes différentes. Deux maqamat aux mêmes notes (Rast sur Do et Sikah sur Mi demi-bémol, Ajam sur Do et Nahawand sur La) ne se distinguent que par la tonique, donc par la note où la mélodie se pose. Un accompagnement d'accords ou une percussion forte brouillent la détection. Les modulations en cours de morceau mélangent deux gammes : dans ce cas, recommencez au début de chaque partie.</p>
+    </details>
+  </section>
+</div>
+
+<script>
+/*CORE*/
+const NOTE_NAMES=["Do","Do ½♯","Do♯","Ré ½♭","Ré","Ré ½♯","Mi♭","Mi ½♭","Mi","Mi ½♯","Fa","Fa ½♯","Fa♯","Sol ½♭","Sol","Sol ½♯","La♭","La ½♭","La","La ½♯","Si♭","Si ½♭","Si","Si ½♯"];
+const NOTE_AR={0:"راست",4:"دوكاه",6:"كرد",7:"سيكاه",8:"بوسليك",10:"جهاركاه",12:"حجاز",14:"نوا",16:"حصار",18:"حسيني",20:"عجم",21:"أوج",22:"ماهور"};
+const MAQAMAT=[
+ {n:"Rast",ar:"راست",deg:[0,4,7,10,14,18,21,20],low:"Rast",up:"Rast sur le 5e degré (Nahawand en descente)"},
+ {n:"Suznak",ar:"سوزناك",deg:[0,4,7,10,14,16,22],low:"Rast",up:"Hijaz sur le 5e degré"},
+ {n:"Mahur",ar:"ماهور",deg:[0,4,7,10,14,18,22],low:"Rast",up:"Ajam sur le 5e degré"},
+ {n:"Nahawand",ar:"نهاوند",deg:[0,4,6,10,14,16,20,22],low:"Nahawand",up:"Hijaz sur le 5e degré (Kurd en descente)"},
+ {n:"Ajam",ar:"عجم",deg:[0,4,8,10,14,18,22],low:"Ajam",up:"Ajam sur le 5e degré"},
+ {n:"Bayati",ar:"بياتي",deg:[0,3,6,10,14,16,20],low:"Bayati",up:"Nahawand sur le 4e degré"},
+ {n:"Bayati Shuri",ar:"بياتي شوري",deg:[0,3,6,10,12,18,20],low:"Bayati",up:"Hijaz sur le 4e degré"},
+ {n:"Husseini",ar:"حسيني",deg:[0,3,6,10,14,17,20],low:"Bayati",up:"Bayati sur le 5e degré"},
+ {n:"Hijaz",ar:"حجاز",deg:[0,2,8,10,14,16,17,20],low:"Hijaz",up:"Nahawand ou Rast sur le 4e degré"},
+ {n:"Hijazkar",ar:"حجاز كار",deg:[0,2,8,10,14,16,22],low:"Hijaz",up:"Hijaz sur le 5e degré"},
+ {n:"Kurd",ar:"كرد",deg:[0,2,6,10,14,16,20],low:"Kurd",up:"Kurd ou Nahawand sur le 4e degré"},
+ {n:"Saba",ar:"صبا",deg:[0,3,6,8,14,16,20],low:"Saba",up:"Hijaz sur le 3e degré"},
+ {n:"Sikah",ar:"سيكاه",deg:[0,3,7,11,14,17,21],low:"Sikah",up:"Rast sur le 3e degré"},
+ {n:"Huzam",ar:"هزام",deg:[0,3,7,9,15,17,21],low:"Sikah",up:"Hijaz sur le 3e degré"},
+ {n:"Nikriz",ar:"نكريز",deg:[0,4,6,12,14,18,20],low:"Nikriz",up:"Rast ou Nahawand sur le 5e degré"},
+ {n:"Nawa Athar",ar:"نوأثر",deg:[0,4,6,12,14,16,22],low:"Nikriz",up:"Hijaz sur le 5e degré"},
+];
+const AJNAS=[
+ {n:"Rast",deg:[0,4,7,10]},{n:"Nahawand",deg:[0,4,6,10]},{n:"Ajam",deg:[0,4,8,10]},
+ {n:"Bayati",deg:[0,3,6,10]},{n:"Hijaz",deg:[0,2,8,10]},{n:"Kurd",deg:[0,2,6,10]},
+ {n:"Saba",deg:[0,3,6,8]},{n:"Sikah",deg:[0,3,7,11]},{n:"Nikriz",deg:[0,4,6,12]},
+];
+function yin(buf,sr,gate=0.008,fmin=70,fmax=1100,th=0.15){
+  const n=buf.length;let rms=0;for(let i=0;i<n;i++)rms+=buf[i]*buf[i];rms=Math.sqrt(rms/n);
+  if(rms<gate)return null;
+  const maxT=Math.min(Math.floor(sr/fmin),Math.floor(n/2)),minT=Math.max(2,Math.floor(sr/fmax)),W=n-maxT;
+  const c=new Float32Array(maxT+2);let run=0;c[0]=1;
+  for(let t=1;t<=maxT;t++){let s=0;for(let i=0;i<W;i++){const x=buf[i]-buf[i+t];s+=x*x;}run+=s;c[t]=run?s*t/run:1;}
+  let tau=-1;
+  for(let t=minT;t<=maxT;t++){if(c[t]<th){while(t+1<=maxT&&c[t+1]<c[t])t++;tau=t;break;}}
+  if(tau<0)return null;
+  let b=tau;if(tau>1&&tau<maxT){const a=c[tau-1],m=c[tau],z=c[tau+1],den=a+z-2*m;if(den)b=tau+(a-z)/(2*den);}
+  return {f:sr/b,rms,clarity:1-c[tau]};
+}
+// Arrondi au quart de ton, avec préférence pour le demi-ton : une note n'est classée en quart de ton que si elle s'écarte nettement (plus de 32 cents) du demi-ton le plus proche.
+function qOf(c){const s=Math.round(c/100)*100,dev=c-s;const q=Math.abs(dev)<=32?s/50:Math.round(c/50);return ((q%24)+24)%24;}
+function makeTracker(){return {notes:[],cur:null,hop:0.04};}
+function closeNote(T){if(T.cur){const d=T.cur.end-T.cur.start+T.hop;if(d>=0.08)T.notes.push({m:T.cur.sum/T.cur.n,dur:d});}T.cur=null;}
+function addFrame(T,f,time){const m=69+12*Math.log2(f/440);
+  if(T.cur&&Math.abs(m-T.cur.sum/T.cur.n)<0.35&&time-T.cur.end<0.15){T.cur.sum+=m;T.cur.n++;T.cur.end=time;}
+  else{closeNote(T);T.cur={sum:m,n:1,start:time,end:time};}}
+function addSilence(T,time){if(T.cur&&time-T.cur.end>0.12)closeNote(T);}
+function cosine(a,b){let ab=0,aa=0,bb=0;for(let i=0;i<24;i++){ab+=a[i]*b[i];aa+=a[i]*a[i];bb+=b[i]*b[i];}return aa&&bb?ab/Math.sqrt(aa*bb):0;}
+// Exemples appris : profils de notes (24 quarts de ton) mesurés à partir de la tonique, avec le maqam confirmé par l'utilisateur.
+function learnedBonus(EX,name,R24){const mine=EX.filter(e=>e.m===name);if(!mine.length)return {b:0,sim:null};
+  const sims=mine.map(e=>cosine(e.p,R24)).sort((a,b)=>b-a),top=sims.slice(0,3),sim=top.reduce((x,y)=>x+y,0)/top.length;
+  const w=Math.min(1,mine.length/3);return {b:w*(sim-0.7),sim};}
+function analyze(T,EX=[]){
+  const notes=T.notes.map(n=>({...n}));
+  if(T.cur){const d=T.cur.end-T.cur.start+T.hop;if(d>=0.08)notes.push({m:T.cur.sum/T.cur.n,dur:d});}
+  let sx=0,sy=0;
+  for(const n of notes){const x=((n.m*100)%100+100)%100,a=2*Math.PI*x/100,w=Math.min(n.dur,1.5);sx+=w*Math.cos(a);sy+=w*Math.sin(a);}
+  let off=notes.length?Math.atan2(sy,sx)*100/(2*Math.PI):0;if(off>=50)off-=100;if(off<-50)off+=100;
+  const H=new Array(24).fill(0);let tot=0;
+  for(const n of notes){n.q=qOf(n.m*100-off);const w=Math.min(n.dur,1.5);H[n.q]+=w;tot+=w;}
+  if(tot)for(let i=0;i<24;i++)H[i]/=tot;
+  const distinct=H.filter(h=>h>0.02).length;
+  const res={ready:false,count:notes.length,distinct,off,H,notes};
+  if(notes.length<6||distinct<4)return res;
+  let finalQ=null;for(let i=notes.length-1;i>=0;i--){if(notes[i].dur>=0.2){finalQ=notes[i].q;break;}}
+  const maxH=Math.max(...H);
+  const cands=[];
+  for(let t=0;t<24;t++){if(H[t]<0.03)continue;
+    const R=k=>H[(t+k)%24];
+    for(const M of MAQAMAT){const S=new Set(M.deg);let inS=0,out=0,miss=0;
+      for(let k=0;k<24;k++){if(S.has(k))inS+=R(k);else out+=R(k);}
+      for(const k of [0,M.deg[1],M.deg[2],M.deg[3]])if(R(k)<0.005)miss++;
+      let s=inS-1.6*out-0.06*miss+0.35*R(0)+(H[t]===maxH?0.05:0)+(finalQ===t?0.14:0);
+      let L={b:0,sim:null};if(EX.length){const R24=[];for(let k=0;k<24;k++)R24.push(R(k));L=learnedBonus(EX,M.n,R24);s+=L.b;}
+      cands.push({t,M,s,sim:L.sim});}}
+  if(!cands.length)return res;
+  cands.sort((a,b)=>b.s-a.s);
+  const top=cands[0].s;let Z=0;for(const c of cands){c.e=Math.exp((c.s-top)/0.045);Z+=c.e;}
+  for(const c of cands)c.p=c.e/Z;
+  const seen=new Set(),list=[];for(const c of cands){const key=c.M.n+"|"+c.t;if(seen.has(key))continue;seen.add(key);list.push(c);if(list.length===4)break;}
+  const best=list[0],t=best.t;
+  let bj=null;for(const J of AJNAS){const S=new Set(J.deg);let inS=0,out=0;
+    for(let k=0;k<=12;k++){const r=H[(t+k)%24];if(S.has(k))inS+=r;else out+=r;}
+    const s=inS-1.6*out;if(!bj||s>bj.s)bj={J,s};}
+  return {...res,ready:true,best,list,lowJins:bj.J.n,finalQ};
+}
+/*ENDCORE*/
+
+const $=id=>document.getElementById(id);
+let T=makeTracker(),ac=null,stream=null,an=null,buf=null,timer=null,t0=0,lastA=0,demoMode=true;
+
+function noteLabel(q){return NOTE_NAMES[q];}
+function render(r){
+  // histogramme
+  const t=r.ready?r.best.t:null,S=r.ready?new Set(r.best.M.deg.map(k=>(k+t)%24)):new Set();
+  const mx=Math.max(0.0001,...r.H);
+  $("hist").innerHTML=r.H.map((h,q)=>`<div class="hb${q===t?" tonic":S.has(q)?" in":""}" title="${noteLabel(q)} : ${(h*100).toFixed(0)} %"><div class="bar" style="height:${(h/mx*100).toFixed(1)}%"></div></div>`).join("");
+  $("hlab").innerHTML=NOTE_NAMES.map((n,q)=>`<span class="${S.has(q)||q===t?"in":""}">${n.replace(" ","<br>")}</span>`).join("");
+  $("offset").textContent=(r.off>0?"+":"")+r.off.toFixed(0);
+  // notes récentes
+  const rec=r.notes.slice(-18);
+  $("recent").innerHTML=rec.length?rec.map(n=>`<span class="chip">${noteLabel(n.q)}</span>`).join(""):'<span class="muted">Aucune note pour l\'instant.</span>';
+  if(!r.ready){
+    $("vName").textContent=timer?"Écoute en cours…":"Pas encore assez de notes";$("vTonic").textContent="—";$("vLow").textContent="—";$("vUp").textContent="—";
+    $("vConf").innerHTML=`<span class="pill">${r.count} note${r.count>1?"s":""}, ${r.distinct} hauteur${r.distinct>1?"s":""} différente${r.distinct>1?"s":""}</span>`;
+    $("top").innerHTML="";return;}
+  const b=r.best,p=b.p;
+  if(!timer&&$("fixMaqam").options.length){$("fixMaqam").value=b.M.n;$("fixTonic").value=String(b.t);}
+  $("vName").innerHTML=`${b.M.n} sur ${noteLabel(b.t)}<span class="ar">${b.M.ar}</span>`;
+  $("vTonic").innerHTML=`${noteLabel(b.t)}${NOTE_AR[b.t]?` <span class="ar">(${NOTE_AR[b.t]})</span>`:""}${r.finalQ===b.t?' <span class="pill ok">la mélodie s\'y pose</span>':""}`;
+  $("vLow").innerHTML=`${b.M.low} sur ${noteLabel(b.t)}${r.lowJins!==b.M.low?` <span class="pill warn">notes du bas plutôt ${r.lowJins}</span>`:""}`;
+  $("vUp").textContent=b.M.up;
+  const lvl=p>=0.6&&r.distinct>=6?["ok","élevée"]:p>=0.35?["","moyenne"]:["warn","faible"];
+  $("vConf").innerHTML=`<span class="pill ${lvl[0]}">${lvl[1]}</span> <span class="muted" style="font-size:.85rem">${r.count} notes analysées</span>`;
+  $("top").innerHTML=r.list.map(c=>`<div class="crow"><span>${c.M.n} sur ${noteLabel(c.t)}${c.sim!=null?` <span class="pill learn" title="Ressemblance avec vos exemples : ${(c.sim*100).toFixed(0)} %">appris</span>`:""}</span><div class="track"><div class="fill" style="width:${(c.p*100).toFixed(0)}%"></div></div><span class="pct">${(c.p*100).toFixed(0)} %</span></div>`).join("");
+}
+function showNote(f,off){
+  if(!f){$("noteName").textContent="—";$("noteAr").textContent="";$("cents").textContent="écart : —";$("needle").style.left="50%";return;}
+  const m=69+12*Math.log2(f/440),c=m*100-off,q=qOf(c),near=Math.round(c/100)*100,dev=Math.abs(c-near)<=32?c-near:c-Math.round(c/50)*50;
+  $("noteName").textContent=noteLabel(q);$("noteAr").textContent=NOTE_AR[q]||"";
+  $("cents").textContent=`écart : ${dev>=0?"+":""}${dev.toFixed(0)} cents · ${f.toFixed(1)} Hz`;
+  $("needle").style.left=(50+dev/25*50).toFixed(1)+"%";
+}
+function status(msg,err){$("status").textContent=msg;$("status").classList.toggle("err",!!err);}
+
+// --- Niveau du micro et sensibilité ---
+const DB_MIN=-70,DB_MAX=-10;
+function gateDb(){return -40-(+$("sens").value)*0.3;} // de -40 dB (peu sensible) à -70 dB (très sensible)
+function gateRms(){return Math.pow(10,gateDb()/20);}
+function placeGate(){$("lvGate").style.left=((gateDb()-DB_MIN)/(DB_MAX-DB_MIN)*100).toFixed(1)+"%";}
+let D={frames:0,loud:0,pitched:0,peakDb:-120};
+function resetDiag(){D={frames:0,loud:0,pitched:0,peakDb:-120};showDiag();}
+function showDiag(){$("diag").textContent=`${D.loud} son${D.loud>1?"s":""} · ${D.pitched} hauteur${D.pitched>1?"s":""} · ${T.notes.length} note${T.notes.length>1?"s":""}`;}
+function showLevel(rms,pitched){
+  const db=rms>0?20*Math.log10(rms):-120,pct=Math.max(0,Math.min(100,(db-DB_MIN)/(DB_MAX-DB_MIN)*100));
+  const f=$("lvFill");f.style.width=pct.toFixed(1)+"%";
+  const loud=rms>=gateRms();f.classList.toggle("heard",loud&&!pitched);f.classList.toggle("pitched",pitched);
+  const st=$("lvState");
+  st.textContent=pitched?"note reconnue":loud?"son entendu":"silence";
+  st.className="pill"+(pitched?" ok":loud?"":" warn");
+}
+$("sens").oninput=placeGate;placeGate();
+
+const VIRTUAL=/virtual|teams|zoom|blackhole|soundflower|loopback|aggregate|obs|krisp|camo/i;
+function openMic(id){return navigator.mediaDevices.getUserMedia({audio:{deviceId:id?{exact:id}:undefined,echoCancellation:false,noiseSuppression:false,autoGainControl:true}});}
+async function listMics(){
+  const all=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="audioinput"&&d.deviceId!=="default"&&d.deviceId!=="communications");
+  const sel=$("micSel"),keep=sel.value;
+  sel.innerHTML=all.map(d=>`<option value="${d.deviceId}">${(d.label||"Micro").replace(/[<>&]/g,"")}${VIRTUAL.test(d.label)?" (virtuel, silencieux)":""}</option>`).join("");
+  if(keep&&all.some(d=>d.deviceId===keep))sel.value=keep;
+  return all;}
+async function startMic(){
+  if(demoMode){T=makeTracker();demoMode=false;}
+  // Le contexte audio est créé tout de suite, dans le clic, sinon Chrome le laisse en pause et le micro ne donne que du silence.
+  try{ac=new (window.AudioContext||window.webkitAudioContext)();ac.resume();}catch(e){}
+  try{
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error("unsupported");
+    const chosen=$("micSel").value;
+    stream=await openMic(chosen);
+    // Les micros virtuels (Teams, Zoom…) ne transmettent que du silence : on passe au vrai micro s'il existe.
+    const label=stream.getAudioTracks()[0]?.label||"";
+    const devs=await listMics();
+    if(!chosen&&VIRTUAL.test(label)){const real=devs.find(d=>!VIRTUAL.test(d.label));
+      if(real){stream.getTracks().forEach(tr=>tr.stop());stream=await openMic(real.deviceId);}}
+    await listMics();
+    const tr=stream.getAudioTracks()[0],cur=tr?.getSettings?.().deviceId,sel=$("micSel");
+    if(cur&&[...sel.options].some(o=>o.value===cur))sel.value=cur;
+    else{const o=[...sel.options].find(o=>tr&&o.textContent.startsWith(tr.label));if(o)sel.value=o.value;}
+  }catch(e){
+    if(ac){ac.close().catch(()=>{});ac=null;}
+    status("Le micro n'est pas accessible ici. Dans la page Claude, le micro est bloqué par sécurité : ouvrez le fichier HTML dans Chrome et autorisez le micro, ou analysez un enregistrement.",true);return;}
+  await ac.resume().catch(()=>{});
+  const src=ac.createMediaStreamSource(stream);an=ac.createAnalyser();an.fftSize=2048;src.connect(an);buf=new Float32Array(2048);
+  t0=performance.now();lastA=0;T.hop=0.04;resetDiag();
+  recChunks=[];$("dlRow").hidden=true;
+  try{recorder=new MediaRecorder(stream);recorder.ondataavailable=e=>{if(e.data.size)recChunks.push(e.data);};
+    recorder.onstop=()=>{if(!recChunks.length)return;const blob=new Blob(recChunks,{type:recorder.mimeType||"audio/webm"});
+      const ext=(recorder.mimeType||"").includes("mp4")?"m4a":"webm";const a=$("dlLink");
+      if(a.href.startsWith("blob:"))URL.revokeObjectURL(a.href);a.href=URL.createObjectURL(blob);a.download="maqam-ecoute."+ext;
+      $("dlSize").textContent=`${(blob.size/1024/1024).toFixed(1)} Mo`;$("dlRow").hidden=false;};
+    recorder.start(1000);}catch(e){recorder=null;}
+  timer=setInterval(tick,40);
+  $("micBtn").disabled=true;$("stopBtn").disabled=false;
+  status(`Écoute en cours (micro : ${stream.getAudioTracks()[0]?.label||"par défaut"}). La barre doit bouger quand vous jouez ; si elle reste grise, montez la sensibilité.`);
+}
+function tick(){
+  if(ac.state==="suspended")ac.resume();
+  an.getFloatTimeDomainData(buf);const t=(performance.now()-t0)/1000;
+  let rms=0;for(let i=0;i<buf.length;i++)rms+=buf[i]*buf[i];rms=Math.sqrt(rms/buf.length);
+  D.frames++;const db=rms>0?20*Math.log10(rms):-120;if(db>D.peakDb)D.peakDb=db;
+  const r=yin(buf,ac.sampleRate,gateRms());
+  if(rms>=gateRms())D.loud++;
+  const off=lastRes?lastRes.off:0;
+  if(r){D.pitched++;addFrame(T,r.f,t);showNote(r.f,off);}else{addSilence(T,t);showNote(null);}
+  showLevel(rms,!!r);
+  if(t-lastA>0.5){lastA=t;lastRes=analyze(T,EX);render(lastRes);showDiag();
+    if(t>4&&D.peakDb<-90)status("Le micro ne transmet aucun son, même pas le bruit de la pièce. Choisissez un autre micro dans la liste « Micro utilisé ».",true);}
+}
+let lastRes=null,recorder=null,recChunks=[];
+function stopMic(){
+  clearInterval(timer);timer=null;try{if(recorder&&recorder.state!=="inactive")recorder.stop();}catch(e){}if(stream)stream.getTracks().forEach(tr=>tr.stop());stream=null;
+  if(ac){ac.close().catch(()=>{});ac=null;}
+  closeNote(T);lastRes=analyze(T,EX);render(lastRes);showNote(null);showLevel(0,false);showDiag();$("lvState").textContent="micro éteint";
+  $("micBtn").disabled=false;$("stopBtn").disabled=true;
+  if(lastRes.ready){status(`Écoute arrêtée. Résultat sur ${lastRes.count} notes : ${lastRes.best.M.n} sur ${NOTE_NAMES[lastRes.best.t]}.`);return;}
+  let why;
+  if(D.loud===0)why=`Le micro n'a reçu que du silence (niveau maximum ${D.peakDb.toFixed(0)} dB, seuil ${gateDb().toFixed(0)} dB). Vérifiez que Chrome utilise le bon micro, ou montez la sensibilité.`;
+  else if(D.pitched<10)why="Le micro a reçu du son, mais aucune hauteur nette. Jouez des notes séparées, sans accompagnement, plus près du micro.";
+  else why=`Seulement ${lastRes.count} notes et ${lastRes.distinct} hauteurs différentes : il en faut au moins 6 notes et 4 hauteurs. Jouez une phrase plus longue.`;
+  status("Pas de résultat. "+why,true);
+}
+async function analyzeFile(file){
+  if(timer)stopMic();
+  status("Lecture du fichier…");
+  try{
+    const arr=await file.arrayBuffer();
+    const ctx=new (window.AudioContext||window.webkitAudioContext)();
+    const audio=await new Promise((ok,ko)=>ctx.decodeAudioData(arr,ok,ko));ctx.close().catch(()=>{});
+    let sr=audio.sampleRate,data=audio.getChannelData(0);
+    if(audio.numberOfChannels>1){const d2=audio.getChannelData(1),m=new Float32Array(data.length);for(let i=0;i<m.length;i++)m[i]=(data[i]+d2[i])/2;data=m;}
+    if(sr>30000){const h=new Float32Array(Math.floor(data.length/2));for(let i=0;i<h.length;i++)h[i]=(data[2*i]+data[2*i+1])/2;data=h;sr/=2;}
+    const N=1024,hop=Math.round(sr*0.03);T=makeTracker();T.hop=hop/sr;demoMode=false;
+    let i=0;const total=data.length;
+    await new Promise(done=>{(function chunk(){const end=Math.min(total-N,i+hop*60);
+      for(;i<end;i+=hop){const r=yin(data.subarray(i,i+N),sr,gateRms());const t=i/sr;if(r)addFrame(T,r.f,t);else addSilence(T,t);}
+      status(`Analyse : ${Math.min(100,Math.round(i/total*100))} %`);
+      if(i<total-N)setTimeout(chunk,0);else done();})();});
+    closeNote(T);lastRes=analyze(T,EX);render(lastRes);
+    status(`Fichier analysé : ${(total/sr).toFixed(1)} s, ${lastRes.count} notes.${lastRes.ready?"":" Pas assez de notes différentes pour conclure."}`);
+  }catch(e){status("Ce fichier n'a pas pu être lu. Essayez un enregistrement en .m4a, .mp3 ou .wav.",true);}
+}
+function demo(){
+  // Nahawand sur Sol (Nawa), accordé 15 cents trop bas, comme votre qanun
+  const seq=[14,18,20,24,28,30,36,38,34,30,28,24,20,18,14,18,20,24,20,18,14];
+  T=makeTracker();T.hop=0.04;let t=0;
+  for(const q of seq){const f=440*Math.pow(2,((q*50-15)/100+48-69+12)/12);
+    for(let k=0;k<10;k++){addFrame(T,f*(1+(Math.random()-.5)*0.002),t);t+=0.04;}t+=0.2;addSilence(T,t);}
+  closeNote(T);demoMode=true;lastRes=analyze(T,EX);render(lastRes);showNote(null);
+  status("Exemple chargé : une mélodie de Nahawand sur Sol, générée par la page. Lancez l'écoute pour analyser votre propre jeu.");
+}
+$("micBtn").onclick=startMic;
+$("micSel").onchange=()=>{if(timer){stopMic();startMic();}};$("stopBtn").onclick=stopMic;
+$("resetBtn").onclick=()=>{resetDiag();T=makeTracker();T.hop=0.04;demoMode=false;lastRes=analyze(T,EX);render(lastRes);showNote(null);status("Prêt. Lancez l'écoute ou analysez un enregistrement.");};
+$("demoBtn").onclick=()=>{if(timer)stopMic();demo();};
+$("fileIn").onchange=e=>{const f=e.target.files[0];if(f)analyzeFile(f);e.target.value="";};
+// --- Apprentissage ---
+const EX_KEY="maqam-exemples";let EX=[];
+try{const s=localStorage.getItem(EX_KEY);if(s)EX=JSON.parse(s).filter(e=>e&&typeof e.m==="string"&&Array.isArray(e.p)&&e.p.length===24);}catch(e){}
+function saveEX(){try{localStorage.setItem(EX_KEY,JSON.stringify(EX));}catch(e){}renderEX();}
+function renderEX(){
+  const c={};EX.forEach(e=>c[e.m]=(c[e.m]||0)+1);
+  $("exList").innerHTML=EX.length?Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([m,n])=>`<span class="chip">${m} × ${n}</span>`).join(""):'<span class="muted" style="font-size:.88rem">Aucun exemple appris pour l\'instant.</span>';
+}
+$("fixMaqam").innerHTML=MAQAMAT.map(M=>`<option value="${M.n}">${M.n}</option>`).join("");
+$("fixTonic").innerHTML=NOTE_NAMES.map((n,q)=>`<option value="${q}">${n}</option>`).join("");
+function learnMsg(t,err){$("learnMsg").textContent=t;$("learnMsg").style.color=err?"var(--warn)":"";}
+function addExample(m,t){
+  if(timer){learnMsg("Arrêtez d'abord l'écoute.",true);return;}
+  if(!lastRes||lastRes.count<6){learnMsg("Pas assez de notes à apprendre : jouez au moins une phrase complète.",true);return;}
+  if(demoMode){learnMsg("C'est l'exemple de démonstration : jouez ou analysez votre propre morceau avant d'apprendre.",true);return;}
+  const p=[];for(let k=0;k<24;k++)p.push(+lastRes.H[(t+k)%24].toFixed(4));
+  EX.push({m,t,p,n:lastRes.count,date:new Date().toISOString().slice(0,10)});saveEX();
+  const nM=EX.filter(e=>e.m===m).length;
+  lastRes=analyze(T,EX);render(lastRes);
+  learnMsg(`Appris : ${m} sur ${NOTE_NAMES[t]}. ${nM} exemple${nM>1?"s":""} pour ce maqam.`);
+}
+$("okBtn").onclick=()=>{if(!lastRes||!lastRes.ready){learnMsg("Il n'y a pas encore de résultat à confirmer.",true);return;}addExample(lastRes.best.M.n,lastRes.best.t);};
+$("fixBtn").onclick=()=>addExample($("fixMaqam").value,+$("fixTonic").value);
+$("exportBtn").onclick=()=>{
+  const txt=JSON.stringify({format:"detecteur-maqam",version:1,exemples:EX});
+  $("exportBox").value=txt;$("exportWrap").hidden=false;
+  const a=$("exportDl");if(a.href.startsWith("blob:"))URL.revokeObjectURL(a.href);
+  a.href=URL.createObjectURL(new Blob([txt],{type:"application/json"}));a.download="maqam-exemples.json";
+  $("exportBox").select();
+  navigator.clipboard?.writeText(txt).then(()=>learnMsg(`${EX.length} exemples copiés dans le presse-papiers.`),()=>learnMsg("Texte sélectionné : copiez-le avec Cmd+C."));
+};
+$("importIn").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
+  try{const j=JSON.parse(await f.text());const arr=(j.exemples||j).filter(x=>x&&typeof x.m==="string"&&Array.isArray(x.p)&&x.p.length===24&&MAQAMAT.some(M=>M.n===x.m));
+    const seen=new Set(EX.map(x=>x.m+x.p.join()));let added=0;for(const x of arr){const k=x.m+x.p.join();if(!seen.has(k)){EX.push(x);seen.add(k);added++;}}
+    saveEX();if(lastRes){lastRes=analyze(T,EX);render(lastRes);}learnMsg(`${added} exemple${added>1?"s":""} importé${added>1?"s":""}.`);}
+  catch(err){learnMsg("Ce fichier n'est pas un export d'exemples valide.",true);}};
+let clearArmed=false;
+$("clearBtn").onclick=()=>{if(!clearArmed){clearArmed=true;$("clearBtn").textContent="Confirmer : tout effacer";setTimeout(()=>{clearArmed=false;$("clearBtn").textContent="Tout effacer";},4000);return;}
+  clearArmed=false;$("clearBtn").textContent="Tout effacer";EX=[];saveEX();if(lastRes){lastRes=analyze(T,EX);render(lastRes);}learnMsg("Tous les exemples ont été effacés.");};
+renderEX();
+demo();
+</script>
+
+<script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
+</body></html>

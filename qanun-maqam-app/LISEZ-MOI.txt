@@ -1,0 +1,17 @@
+Qanun & Maqam - web-app pour iPhone et Mac
+
+Mettre l'app en ligne avec GitHub Pages (gratuit, une seule fois) :
+1. Créez un compte sur github.com si vous n'en avez pas.
+2. Cliquez sur "+" puis "New repository". Nom : qanun-maqam. Visibilité : Public. Créez.
+3. Cliquez sur "uploading an existing file", glissez TOUT le contenu de ce dossier
+   (index.html, qanun.html, maqam.html, manifest.webmanifest, sw.js et le dossier icons),
+   puis "Commit changes".
+4. Settings > Pages > Source : "Deploy from a branch", Branch : main, dossier / (root). Save.
+5. Après 1 à 2 minutes, l'app est en ligne à : https://VOTRE-NOM.github.io/qanun-maqam/
+
+Installer :
+- iPhone : ouvrez cette adresse dans Safari > Partager > "Sur l'écran d'accueil".
+- Mac : Safari > Fichier > "Ajouter au Dock" (ou Chrome : icône d'installation dans la barre d'adresse).
+
+Mettre à jour plus tard : remplacez les fichiers sur GitHub et changez VERSION dans sw.js
+(par exemple qanun-v2). L'app se met à jour à l'ouverture suivante, avec Internet.
